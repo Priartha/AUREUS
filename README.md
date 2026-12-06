@@ -101,6 +101,9 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8765
 
 Open <http://127.0.0.1:8765>.
 
+In VS Code, use **Run AUREUS** and **Stop AUREUS** from the Run button. The start task
+checks the health endpoint and writes server logs under the ignored `data/` directory.
+
 ## Production container
 
 ```powershell
