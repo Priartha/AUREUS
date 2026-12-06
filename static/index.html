@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AUREUS · BTC Perpetual Quant &amp; Market Structure Terminal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/static/styles.css?v=2" />
+<script src="/static/vendor/lightweight-charts.standalone.production.js"></script>
+</head>
+<body>
+<div class="ambient-bg" aria-hidden="true">
+  <div class="ambient-orb orb-gold"></div>
+  <div class="ambient-orb orb-cyan"></div>
+  <div class="ambient-grid"></div>
+</div>
+
+<div class="app">
+
+  <!-- ===================== TOP BAR ===================== -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="20" height="20" fill="none">
+          <path d="M16 3L28 26H22.2L19.6 20.5H12.4L9.8 26H4L16 3Z" fill="currentColor"/>
+          <path d="M13.8 16.5H18.2L16 11.7L13.8 16.5Z" fill="#0c0e14"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>AUREUS <span class="badge-ver">QUANT DESK</span></h1>
+        <span>BTCUSD Perpetual · Delta Exchange India</span>
+      </div>
+    </div>
+
+    <div class="quote" id="quote">
+      <div class="quote-top">
+        <div class="quote-price" id="q-price">—</div>
+        <span class="tick-flash" id="q-flash"></span>
+        <svg class="quote-spark" id="q-spark" viewBox="0 0 110 26" preserveAspectRatio="none" aria-label="Intraday sparkline"></svg>
+      </div>
+      <div class="quote-meta">
+        <span id="q-change" class="chg">—</span>
+        <span class="sep"></span>
+        <span id="q-mark" class="muted">mark —</span>
+        <span class="sep"></span>
+        <span id="q-spot" class="muted">spot —</span>
+        <span class="sep"></span>
+        <span class="src">DELTA INDIA LIVE</span>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="tf-group" id="tf-group" role="group" aria-label="Timeframe">
+        <button data-tf="1m">1m</button>
+        <button data-tf="3m">3m</button>
+        <button data-tf="5m" class="active">5m</button>
+        <button data-tf="15m">15m</button>
+        <button data-tf="30m">30m</button>
+        <button data-tf="1h">1H</button>
+        <button data-tf="4h">4H</button>
+        <button data-tf="1d">1D</button>
+        <select id="tf-more" class="tf-more" title="More timeframes" aria-label="More timeframes">
+          <option value="">+</option>
+          <option value="2h">2H</option>
+          <option value="6h">6H</option>
+          <option value="12h">12H</option>
+        </select>
+      </div>
+
+      <div class="status-pill" id="live-pill" title="Delta Exchange India WebSocket feed">
+        <span class="dot" id="live-dot"></span><span id="live-text">connecting</span>
+      </div>
+      <div class="status-pill" id="dq-pill" title="Feed health and data quality">
+        <span class="dot" id="dq-dot"></span><span id="dq-text">feed —</span>
+      </div>
+
+      <button class="btn ghost small" id="btn-cmd" title="Quick Command Palette (Ctrl+K)">
+        <span class="kbd">⌘K</span>
+      </button>
+      <button class="btn" id="btn-refresh" title="Force full refresh of market bundle, news & learning resolution">
+        <span class="spin" id="spin"></span>
+        <svg class="btn-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.65M13.5 2.5v3h-3"/>
+        </svg>
+        Refresh
+      </button>
+    </div>
+  </header>
+
+  <!-- ===================== TELEMETRY RIBBON ===================== -->
+  <div class="tickerline">
+    <div class="ticker-item"><span>REGIME</span><b id="t-regime">—</b></div>
+    <div class="ticker-item"><span>BIAS</span><b id="t-bias">—</b></div>
+    <div class="ticker-item"><span>CONFLUENCE</span><b id="t-score">—</b></div>
+    <div class="ticker-item"><span>CONFIDENCE</span><b id="t-conf">—</b></div>
+    <div class="ticker-item"><span>TRAP RISK</span><b id="t-trap">—</b></div>
+    <div class="ticker-item"><span>OI 6H</span><b id="t-oi">—</b></div>
+    <div class="ticker-item"><span>FUNDING 8H</span><b id="t-funding">—</b></div>
+    <div class="ticker-item"><span>RISK REGIME</span><b id="t-risk">—</b></div>
+    <div class="ticker-item"><span>SESSION</span><b id="t-session">—</b></div>
+    <div class="ticker-item grow"><span>SYNC</span><b id="t-countdown">—</b></div>
+  </div>
+
+  <!-- ===================== WORKSPACE NAV ===================== -->
+  <nav class="workspace-nav" id="workspace-nav" aria-label="Desk views">
+    <div class="ws-tabs">
+      <button class="ws-tab active" data-view="all">All Modules</button>
+      <button class="ws-tab" data-view="command">Command &amp; Structure</button>
+      <button class="ws-tab" data-view="flow">Order Flow &amp; Book</button>
+      <button class="ws-tab" data-view="macro">Cross-Asset &amp; Traps</button>
+      <button class="ws-tab" data-view="quant">Quant, Brief &amp; Journal</button>
+    </div>
+    <div class="ws-actions">
+      <span class="ws-hint" id="ws-updated">Awaiting initial snapshot…</span>
+    </div>
+  </nav>
+
+  <!-- ===================== MAIN GRID ===================== -->
+  <main class="grid" data-view="all" id="main-grid">
+
+    <!-- ===================== HERO CHART ===================== -->
+    <section class="panel chart-panel" data-groups="command flow">
+      <div class="panel-head chart-head">
+        <div>
+          <h2>Price action, structure &amp; footprint</h2>
+          <p class="sub" id="chart-sub">Loading Delta India candles…</p>
+        </div>
+        <div class="chart-controls">
+          <div class="layer-toggles" id="layer-toggles">
+            <button class="layer-chip active" data-layer="emas" title="Toggle EMA 21 / 50 / 200"><i class="sw" style="background:#e6b34a"></i>EMAs</button>
+            <button class="layer-chip active" data-layer="vwap" title="Toggle Session VWAP"><i class="sw" style="background:#3ddc97"></i>VWAP</button>
+            <button class="layer-chip active" data-layer="levels" title="Toggle Liquidity & Key Levels">Levels</button>
+            <button class="layer-chip active" data-layer="zones" title="Toggle Order Blocks & FVGs">OB / FVG</button>
+            <button class="layer-chip active" data-layer="plan" title="Toggle Scenario Entry / Stop / Targets">Plan</button>
+            <button class="layer-chip active" data-layer="markers" title="Toggle BOS / CHoCH / Swing markers">Events</button>
+          </div>
+          <button class="btn ghost small" id="btn-fit" title="Reset chart zoom">Fit</button>
+        </div>
+      </div>
+
+      <div class="chart-stage">
+        <div class="chart-wrap">
+          <div id="chart"></div>
+          <div class="chart-hud" id="chart-hud">
+            <span class="hud-time" id="hud-time">LIVE</span>
+            <span>O <b id="hud-o">—</b></span>
+            <span>H <b id="hud-h">—</b></span>
+            <span>L <b id="hud-l">—</b></span>
+            <span>C <b id="hud-c">—</b></span>
+            <span id="hud-chg" class="hud-chg">—</span>
+            <span>V <b id="hud-v">—</b></span>
+          </div>
+          <div class="chart-legend-float">
+            <span><i class="sw" style="background:#e6b34a"></i>EMA21</span>
+            <span><i class="sw" style="background:#5aa9e6"></i>EMA50</span>
+            <span><i class="sw" style="background:#9b8cff"></i>EMA200</span>
+            <span><i class="sw" style="background:#3ddc97"></i>VWAP</span>
+          </div>
+          <div class="chart-empty" id="chart-empty">
+            <div class="loader-ring"></div>
+            <span>Connecting to Delta Exchange India…</span>
+          </div>
+        </div>
+
+        <!-- Dealing Range & Value Area Rail -->
+        <aside class="range-rail" id="range-rail" aria-label="Dealing range & value area">
+          <div class="rail-head">DEALING RANGE</div>
+          <div class="rail-bar-wrap" id="rail-viz"></div>
+          <div class="rail-stats" id="rail-stats"></div>
+        </aside>
+      </div>
+
+      <div class="chart-foot">
+        <div class="moments" id="moments"></div>
+      </div>
+    </section>
+
+    <!-- ===================== DECISION MAP ===================== -->
+    <section class="panel decision-panel" data-groups="command">
+      <div class="panel-head">
+        <h2>Decision map</h2>
+        <span class="tag" id="decision-tag">—</span>
+      </div>
+
+      <div class="decision-hero">
+        <div class="dial-wrap" id="confluence-dial" aria-label="Confluence & confidence gauge"></div>
+        <div class="decision-summary">
+          <div class="bias-pill-row">
+            <span class="bias-big" id="d-bias">—</span>
+            <span class="conf-pill" id="d-conf">—</span>
+          </div>
+          <div class="bar"><div class="bar-fill" id="d-conf-bar"></div></div>
+          <div class="conf-note" id="d-conf-note">—</div>
+          <div class="prob-block">
+            <div class="prob-head"><span>Forward distribution</span><b id="d-horizon">—</b></div>
+            <div class="prob-bar" id="prob-bar"></div>
+            <div class="prob-legend" id="prob-legend"></div>
+          </div>
+        </div>
+      </div>
+
+      <p class="best-label" id="d-best">—</p>
+      <p class="note" id="d-confirm">—</p>
+
+      <div class="scenario-grid" id="scenarios"></div>
+
+      <div class="tree-block">
+        <h3>Conditional execution tree</h3>
+        <div id="tree"></div>
+      </div>
+
+      <div class="invalidation-row">
+        <div><span>Trigger</span><b id="d-trigger">—</b></div>
+        <div><span>Long invalid</span><b id="d-inv-long">—</b></div>
+        <div><span>Short invalid</span><b id="d-inv-short">—</b></div>
+        <div><span>Expected envelope</span><b id="d-exp">—</b></div>
+        <div><span>Model EV</span><b id="d-ev">—</b></div>
+        <div><span>Half-Kelly</span><b id="d-kelly">—</b></div>
+      </div>
+    </section>
+
+    <!-- ===================== INSTITUTIONAL QUANT & PATTERNS ===================== -->
+    <section class="panel quant-panel" data-groups="command flow">
+      <div class="panel-head">
+        <div>
+          <h2>Institutional quant &amp; BTC patterns</h2>
+          <p class="sub" id="q-wyckoff-note">Wyckoff phase, fractal memory, VWAP σ-bands, VPIN &amp; candlestick behavior</p>
+        </div>
+        <span class="tag gold" id="q-wyckoff-tag">—</span>
+      </div>
+      <div class="quant-layout">
+        <div class="quant-metrics">
+          <div class="stat-grid quant-grid">
+            <div class="stat"><span>Hurst / VR(5)</span><b id="q-hurst">—</b><small id="q-memory">—</small></div>
+            <div class="stat"><span>Garman-Klass vol</span><b id="q-gk">—</b><small id="q-chop">—</small></div>
+            <div class="stat"><span>Kalman fair value</span><b id="q-kalman">—</b><small id="q-vwapz">—</small></div>
+            <div class="stat"><span>VPIN / Kyle λ ($ per $1M)</span><b id="q-vpin">—</b><small id="q-squeeze">—</small></div>
+          </div>
+          <div class="viz-card" style="margin-top:9px">
+            <h3 class="mini-head">OHLCV VWAP estimate &amp; Kalman state position</h3>
+            <div id="vwap-band-svg" class="svg-box" style="min-height:66px"></div>
+          </div>
+        </div>
+        <div class="patterns-col">
+          <div class="patterns-head">
+            <h3 class="mini-head" style="margin:0">BTC candlestick &amp; chart patterns</h3>
+            <span class="tag" id="pat-tag">—</span>
+          </div>
+          <div id="pattern-list" class="signal-list" style="margin-top:7px"></div>
+        </div>
+      </div>
+      <p class="note" id="quant-source-note">Waiting for exchange candle and trade-tape observations.</p>
+    </section>
+
+    <!-- ===================== CONFLUENCE FACTOR MATRIX ===================== -->
+    <section class="panel factors-panel" data-groups="command quant">
+      <div class="panel-head">
+        <div>
+          <h2>Confluence factor attribution</h2>
+          <p class="sub">10-engine weighted score breakdown &amp; historical analogs</p>
+        </div>
+        <span class="tag gold" id="analog-tag">analogs —</span>
+      </div>
+      <div class="factors-split">
+        <div id="factor-waterfall" class="factor-waterfall"></div>
+        <div class="analog-box">
+          <h3 class="mini-head">Nearest historical analogs</h3>
+          <div id="analog-envelope" class="analog-envelope"></div>
+          <div id="analog-matches" class="analog-matches"></div>
+          <p class="note" id="analog-note">—</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== KEY LEVELS & LIQUIDITY ===================== -->
+    <section class="panel levels-panel" data-groups="command">
+      <div class="panel-head">
+        <div>
+          <h2>Liquidity &amp; structure zones</h2>
+          <span class="sub" id="levels-sub">Nearest first · click any level to inspect on chart</span>
+        </div>
+        <span class="tag" id="zones-tag">OB / FVG</span>
+      </div>
+      <div class="levels-cols">
+        <div>
+          <h3 class="pos">Resistance / buy-side liquidity</h3>
+          <div id="levels-above"></div>
+        </div>
+        <div>
+          <h3 class="neg">Support / sell-side liquidity</h3>
+          <div id="levels-below"></div>
+        </div>
+      </div>
+      <div class="zones-strip" id="zones-strip"></div>
+      <div class="session-strip" id="session-strip"></div>
+    </section>
+
+    <!-- ===================== ORDER FLOW & MICROSTRUCTURE ===================== -->
+    <section class="panel flow-panel" data-groups="flow">
+      <div class="panel-head">
+        <div>
+          <h2>Order flow &amp; depth forensics</h2>
+          <span class="sub">Live taker tape, cumulative L2 depth &amp; footprint profile</span>
+        </div>
+        <span class="tag" id="flow-tag">live tape</span>
+      </div>
+
+      <div class="taker-pressure">
+        <div class="pressure-labels">
+          <span class="pos" id="f-buy-label">Buy —</span>
+          <span id="f-delta-center">Net Delta —</span>
+          <span class="neg" id="f-sell-label">Sell —</span>
+        </div>
+        <div class="pressure-track">
+          <div class="pressure-buy" id="f-pressure-buy"></div>
+          <div class="pressure-sell" id="f-pressure-sell"></div>
+        </div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat"><span>Taker delta</span><b id="f-delta">—</b><small id="f-delta-note">—</small></div>
+        <div class="stat"><span>Buy ratio</span><b id="f-buyratio">—</b><small id="f-prints">—</small></div>
+        <div class="stat"><span>CVD proxy slope</span><b id="f-cvd">—</b><small id="f-absorb">—</small></div>
+        <div class="stat"><span>Book imbalance</span><b id="f-imbalance">—</b><small id="f-spread">—</small></div>
+        <div class="stat"><span>Volume z</span><b id="f-volz">—</b><small id="f-rvol">—</small></div>
+        <div class="stat"><span>POC / VAH / VAL</span><b id="f-poc">—</b><small id="f-value">—</small></div>
+        <div class="stat"><span>Block flow</span><b id="f-blocks">—</b><small id="f-blocks-note">—</small></div>
+        <div class="stat"><span>Candle-flow proxy divergence</span><b id="f-divergence">—</b><small id="f-divergence-note">—</small></div>
+        <div class="stat"><span>Liquidity</span><b id="f-liquidity">—</b><small id="f-liquidity-note">—</small></div>
+        <div class="stat"><span>Footprint</span><b id="f-footprint">—</b><small id="f-footprint-note">—</small></div>
+      </div>
+
+      <div class="flow-visuals">
+        <div class="viz-card">
+          <h3 class="mini-head">Live L2 depth curve &amp; 1M/5M slippage</h3>
+          <div id="depth-svg-wrap" class="svg-box"></div>
+          <div id="slippage-strip" class="slippage-strip"></div>
+        </div>
+        <div class="viz-card">
+          <h3 class="mini-head">Volume profile &amp; footprint delta</h3>
+          <div id="profile-svg-wrap" class="svg-box"></div>
+        </div>
+      </div>
+
+      <h3 class="mini-head">Forensic signals</h3>
+      <div class="signal-list" id="flow-signals"></div>
+
+      <div class="book-tape-cols">
+        <div>
+          <h3 class="mini-head">Book walls</h3>
+          <div class="wall-list" id="walls"></div>
+        </div>
+        <div>
+          <h3 class="mini-head">Live tape prints</h3>
+          <div class="prints" id="prints"></div>
+        </div>
+      </div>
+
+      <div class="divergence" id="divergence"></div>
+    </section>
+
+    <!-- ===================== TRAP RADAR ===================== -->
+    <section class="panel trap-panel" data-groups="command macro">
+      <div class="panel-head">
+        <h2>Trap &amp; manipulation radar</h2>
+        <span class="risk-badge" id="trap-badge">—</span>
+      </div>
+      <div class="trap-hero">
+        <div id="trap-radar-svg" class="trap-radar-svg" aria-label="Trap severity radar"></div>
+        <div class="trap-right">
+          <div class="gauge"><div class="gauge-fill" id="trap-gauge"></div><span id="trap-score">—</span></div>
+          <p class="trap-narrative" id="trap-narrative">—</p>
+          <div class="trap-meta">
+            <div><span>Posture</span><b id="trap-posture">—</b></div>
+            <div><span>Threatened</span><b id="trap-side">—</b></div>
+            <div><span>Signatures</span><b id="trap-count">—</b></div>
+            <div><span>Corroboration</span><b id="trap-corr">—</b></div>
+          </div>
+        </div>
+      </div>
+      <div class="signal-list" id="trap-list"></div>
+    </section>
+
+    <!-- ===================== MTF ALIGNMENT ===================== -->
+    <section class="panel mtf-panel" data-groups="command macro">
+      <div class="panel-head">
+        <h2>Multi-timeframe alignment</h2>
+        <span class="tag" id="mtf-tag">—</span>
+      </div>
+      <div id="mtf-bars" class="mtf-bars"></div>
+      <table class="data-table" id="mtf-table">
+        <thead><tr><th>TF</th><th>Trend</th><th>Score</th><th>RSI</th><th>VWAP Δ</th><th>Last event</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="note" id="mtf-note">—</p>
+    </section>
+
+    <!-- ===================== DERIVATIVES ===================== -->
+    <section class="panel deriv-panel" data-groups="flow macro">
+      <div class="panel-head">
+        <h2>Positioning &amp; derivatives</h2>
+        <span class="tag" id="matrix-tag">—</span>
+      </div>
+      <div class="deriv-grid">
+        <div class="stat"><span>Open interest</span><b id="p-oi">—</b><small id="p-oi-chg">—</small></div>
+        <div class="stat"><span>Funding 8h</span><b id="p-funding">—</b><small id="p-funding-note">—</small></div>
+        <div class="stat"><span>Basis</span><b id="p-basis">—</b><small id="p-basis-note">—</small></div>
+        <div class="stat"><span>Mark / spot</span><b id="p-mark">—</b><small id="p-spot">—</small></div>
+      </div>
+      <div class="quadrant-matrix" id="oi-quadrant">
+        <div class="quad" data-matrix="short covering"><b>Short Covering</b><span>Price ↑ · OI ↓</span></div>
+        <div class="quad" data-matrix="new longs"><b>New Longs</b><span>Price ↑ · OI ↑</span></div>
+        <div class="quad" data-matrix="long liquidation"><b>Long Liquidation</b><span>Price ↓ · OI ↓</span></div>
+        <div class="quad" data-matrix="new shorts"><b>New Shorts</b><span>Price ↓ · OI ↑</span></div>
+      </div>
+      <div class="matrix-note" id="matrix-note">—</div>
+      <div class="oi-chart-svg" id="oi-chart"></div>
+    </section>
+
+    <!-- ===================== CROSS ASSET ===================== -->
+    <section class="panel cross-panel" data-groups="macro">
+      <div class="panel-head">
+        <div>
+          <h2>Cross-asset macro radar</h2>
+          <span class="sub">Crypto beta, equities, FX, rates &amp; commodities</span>
+        </div>
+        <span class="tag" id="risk-tag">—</span>
+      </div>
+      <div class="cross-stats">
+        <div><span>Breadth</span><b id="x-breadth">—</b></div>
+        <div><span>BTC dom</span><b id="x-dom">—</b></div>
+        <div><span>Fear &amp; Greed</span><b id="x-fng">—</b></div>
+        <div><span>Session</span><b id="x-session">—</b></div>
+      </div>
+      <div id="cross-scatter-wrap" class="svg-box"></div>
+      <p class="note" id="x-session-note">—</p>
+      <div class="divergence" id="x-divergence"></div>
+      <div class="filter-pills" id="asset-filter">
+        <button class="pill active" data-group="all">All</button>
+        <button class="pill" data-group="crypto">Crypto</button>
+        <button class="pill" data-group="equity">Equities</button>
+        <button class="pill" data-group="macro">FX / Rates / Cmdty</button>
+      </div>
+      <div class="asset-table-wrap" id="cross-scroll">
+        <table class="data-table compact" id="asset-table">
+          <thead><tr><th>Asset</th><th>24h</th><th>5d</th><th>ρ30</th><th>β30</th><th>Trend</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="leaders" id="x-leaders"></div>
+    </section>
+
+    <!-- ===================== HIDDEN SIGNALS ===================== -->
+    <section class="panel hidden-panel" data-groups="command flow macro">
+      <div class="panel-head">
+        <h2>Non-obvious signals</h2>
+        <span class="sub">What the candle hides</span>
+      </div>
+      <div class="signal-list" id="hidden-list"></div>
+    </section>
+
+    <!-- ===================== BRIEF ===================== -->
+    <section class="panel brief-panel" data-groups="quant">
+      <div class="panel-head">
+        <div>
+          <h2>Research note</h2>
+          <span class="sub">Deterministic multi-engine synthesis</span>
+        </div>
+        <div class="brief-actions">
+          <button class="btn ghost small" id="btn-copy-brief">Copy MD</button>
+        </div>
+      </div>
+      <div class="brief" id="brief">—</div>
+    </section>
+
+    <!-- ===================== MOVE LEDGER ===================== -->
+    <section class="panel ledger-panel" data-groups="command quant">
+      <div class="panel-head">
+        <div>
+          <h2>Move ledger</h2>
+          <span class="sub">Bar-by-bar audit · click any row to focus on chart</span>
+        </div>
+        <div class="filter-pills" id="ledger-filter">
+          <button class="pill active" data-tag="all">All</button>
+          <button class="pill" data-tag="tagged">Tagged only</button>
+          <button class="pill" data-tag="SWEEP">Sweeps</button>
+          <button class="pill" data-tag="BOS">BOS/CHoCH</button>
+        </div>
+      </div>
+      <div class="table-scroll" id="ledger-scroll">
+        <table class="data-table compact" id="ledger-table">
+          <thead><tr><th>Time (local)</th><th>O</th><th>H</th><th>L</th><th>C</th><th>Vol z</th><th>Tag</th><th>Read</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================== NEWS ===================== -->
+    <section class="panel news-panel" data-groups="macro quant">
+      <div class="panel-head">
+        <div>
+          <h2>Catalyst tape</h2>
+          <span class="sub">Live RSS macro &amp; crypto feed</span>
+        </div>
+        <span class="tag" id="news-tone">—</span>
+      </div>
+      <div class="filter-pills" id="news-filter">
+        <button class="pill active" data-sent="all">All</button>
+        <button class="pill" data-sent="bullish">Bullish</button>
+        <button class="pill" data-sent="bearish">Bearish</button>
+        <button class="pill" data-sent="important">High Impact</button>
+      </div>
+      <div class="news-list" id="news-list"></div>
+    </section>
+
+    <!-- ===================== SELF-LEARNING & BACKTEST ===================== -->
+    <section class="panel learning-panel" data-groups="quant">
+      <div class="panel-head">
+        <div>
+          <h2>Self-learning loop &amp; walk-forward replay</h2>
+          <span class="sub">Outcome-verified adaptive factor weights &amp; probability calibration</span>
+        </div>
+        <span class="tag" id="learn-status">warming up</span>
+      </div>
+      <div class="learn-stats">
+        <div><span>Resolved calls</span><b id="l-resolved">0</b></div>
+        <div><span>Hit rate</span><b id="l-hit">—</b></div>
+        <div><span>Pending</span><b id="l-pending">0</b></div>
+        <div><span>Brier score</span><b id="l-brier">—</b></div>
+        <div><span>Avg return</span><b id="l-avg">—</b></div>
+      </div>
+      <div class="learn-grid">
+        <div>
+          <h3>Learned factor weights</h3>
+          <div id="factor-list" class="factor-list"></div>
+          <h3 style="margin-top:14px">Lessons from resolved calls</h3>
+          <div id="lessons" class="lessons"></div>
+        </div>
+        <div>
+          <h3>Probability calibration curve</h3>
+          <div id="cal-svg-wrap" class="svg-box"></div>
+          <div id="calibration" class="calibration"></div>
+        </div>
+      </div>
+      <h3 class="mini-head" style="margin-top:16px">Walk-forward replay (no lookahead)</h3>
+      <div class="learn-stats seven" id="bt-stats">
+        <div><span>Samples</span><b id="bt-samples">—</b></div>
+        <div><span>Hit rate</span><b id="bt-hit">—</b></div>
+        <div><span>Edge</span><b id="bt-edge">—</b></div>
+        <div><span>Brier</span><b id="bt-brier">—</b></div>
+        <div><span>Long share</span><b id="bt-long">—</b></div>
+        <div><span>Strategy</span><b id="bt-strategy">—</b></div>
+        <div><span>Max DD</span><b id="bt-dd">—</b></div>
+      </div>
+      <div class="learn-grid" style="margin-top:10px">
+        <div>
+          <h3>Replay factor accuracy</h3>
+          <div id="bt-factors" class="factor-list"></div>
+        </div>
+        <div>
+          <h3>Regime transition matrix</h3>
+          <div id="bt-transitions" class="factor-list"></div>
+        </div>
+      </div>
+      <p class="note" id="bt-note">—</p>
+    </section>
+
+    <!-- ===================== PREDICTION JOURNAL ===================== -->
+    <section class="panel journal-panel" data-groups="quant">
+      <div class="panel-head">
+        <div>
+          <h2>Prediction journal</h2>
+          <span class="sub">Public audit trail of live forecasts vs realised horizon outcomes</span>
+        </div>
+        <div class="journal-controls">
+          <div class="filter-pills" id="journal-filter">
+            <button class="pill active" data-state="all">All</button>
+            <button class="pill" data-state="resolved">Resolved</button>
+            <button class="pill" data-state="pending">Pending</button>
+          </div>
+          <span class="tag" id="journal-tag">—</span>
+        </div>
+      </div>
+      <div class="asset-table-wrap" id="journal-scroll">
+        <table class="data-table compact" id="journal-table">
+          <thead><tr><th>Time (local)</th><th>TF</th><th>Bias</th><th>Score</th><th>Entry</th><th>Outcome</th><th>Return</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <div>
+      <b>AUREUS</b> · BTCUSD perpetual · Delta Exchange India public market data ·
+      Yahoo Finance / CoinGecko / Alternative.me context · deterministic research engine
+    </div>
+    <div class="disclaimer">
+      Research and market-structure analytics only. Not investment advice, not order routing, not custody.
+      Derivatives are leveraged and can lose more than the initial margin. Probabilities are model estimates, not certainties.
+      All timestamps are shown in your local timezone.
+    </div>
+  </footer>
+</div>
+
+<!-- ===================== COMMAND PALETTE MODAL ===================== -->
+<div class="cmd-backdrop" id="cmd-backdrop" hidden>
+  <div class="cmd-modal" role="dialog" aria-modal="true" aria-label="Command palette">
+    <div class="cmd-input-wrap">
+      <input type="text" id="cmd-input" placeholder="Jump to module, switch timeframe (1m..1d), toggle layer, or run refresh…" autocomplete="off" />
+      <span class="kbd">ESC</span>
+    </div>
+    <div class="cmd-list" id="cmd-list"></div>
+  </div>
+</div>
+
+<!-- ===================== FLOATING CHART TOOLTIP ===================== -->
+<div class="viz-tooltip" id="viz-tooltip" hidden></div>
+<div class="toast" id="toast"></div>
+
+<script src="/static/app.js?v=3"></script>
+</body>
+</html>
